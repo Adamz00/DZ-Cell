@@ -1,2 +1,2 @@
 # DZ-Cell
-Aplikasi Transaksi Keuangan
+Aplikasi Transaksi Keuangan DZ Cell
