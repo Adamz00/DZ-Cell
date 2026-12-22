@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DZ Cell — Pencatat Keuangan & Monitoring Real-time</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: { 50: '#f0f9ff', 100: '#e0f2fe', 400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7', 700: '#0369a1' }
+          }
+        }
+      }
+    }
+  </script>
+  <?!= include('Style'); ?>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 overflow-x-hidden">
+
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <div id="loading-overlay" class="fixed inset-0 z-[90] bg-slate-950/60 glass hidden items-center justify-center flex-col gap-3">
+    <div class="w-12 h-12 border-4 border-sky-500/30 border-t-sky-500 rounded-full animate-spin"></div>
+    <p id="loading-text" class="text-sm font-medium text-white tracking-wide">Menyinkronkan data...</p>
+  </div>
+
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
+    <div class="absolute -top-32 -left-32 w-96 h-96 bg-sky-400/20 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -bottom-32 -right-32 w-96 h-96 bg-blue-400/20 rounded-full blur-3xl pointer-events-none"></div>
+
+    <div class="w-full max-w-md bg-white/90 dark:bg-slate-900/90 glass border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl p-6 sm:p-8 relative z-10">
+      <div class="flex flex-col items-center text-center mb-8">
+        <div class="w-20 h-20 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-lg shadow-sky-500/15 mb-4 overflow-hidden p-1.5">
+          <img src="https://drive.google.com/thumbnail?id=1IUajTkXOLglLfkv4VpF0CgjGQ4CiSnRK&sz=w400"
+            alt="Logo DZ Cell"
+            class="w-full h-full object-contain rounded-xl"
+            onerror="this.onerror=null;this.parentElement.className='w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/25 mb-4';this.parentElement.innerHTML='<i class=\'fa-solid fa-wallet text-2xl text-white\'></i>';" />
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">DZ Cell</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Pencatat Keuangan & Monitoring Real-time</p>
+      </div>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Username</label>
+          <div class="relative">
+            <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input id="login-username" type="text" required autocomplete="username" placeholder="owner / username admin"
+              class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 transition" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Password</label>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••"
+              class="w-full pl-10 pr-10 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 transition" />
+            <button type="button" onclick="togglePassword('login-password', this)" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+              <i class="fa-solid fa-eye text-sm"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit"
+          class="w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-400 to-blue-600 hover:from-sky-500 hover:to-blue-700 text-white font-semibold text-sm shadow-lg shadow-sky-500/25 active:scale-[0.99] transition flex items-center justify-center gap-2">
+          <span>Masuk ke Dashboard</span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </form>
+
+      <div class="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+        <span id="env-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 font-medium">
+          <span class="w-2 h-2 rounded-full bg-sky-500 animate-pulse"></span>
+          Memeriksa koneksi...
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="app-screen" class="hidden min-h-screen flex flex-col lg:flex-row">
+    <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-slate-950/60 z-40 hidden lg:hidden"></div>
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-sm overflow-hidden p-1 shrink-0">
+            <img src="https://drive.google.com/thumbnail?id=1IUajTkXOLglLfkv4VpF0CgjGQ4CiSnRK&sz=w200"
+              alt="Logo DZ Cell"
+              class="w-full h-full object-contain rounded-lg"
+              onerror="this.onerror=null;this.parentElement.className='w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-md shadow-sky-500/20 shrink-0';this.parentElement.innerHTML='<i class=\'fa-solid fa-wallet text-white text-sm\'></i>';" />
+          </div>
+          <div>
+            <h2 id="sidebar-konter" class="font-bold text-sm leading-tight">DZ Cell</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Finance Monitor</p>
+          </div>
+        </div>
+        <button onclick="toggleSidebar(false)" class="lg:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+        <button data-nav="dashboard" onclick="navigate('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i class="fa-solid fa-chart-pie w-5 text-center"></i>
+          <span>Beranda</span>
+        </button>
+        <button data-nav="transactions" onclick="navigate('transactions')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i class="fa-solid fa-right-left w-5 text-center"></i>
+          <span>Transaksi</span>
+        </button>
+        <button id="nav-admins-btn" data-nav="admins" onclick="navigate('admins')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i class="fa-solid fa-users-gear w-5 text-center"></i>
+          <span>Admin</span>
+        </button>
+        <button id="nav-settings-btn" data-nav="settings" onclick="navigate('settings')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i class="fa-solid fa-sliders w-5 text-center"></i>
+          <span id="nav-settings-label">Profil Owner</span>
+        </button>
+      </nav>
+
+      <div class="p-3 border-t border-slate-200 dark:border-slate-800">
+        <div class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/80 flex items-center gap-3 mb-2">
+          <div id="user-avatar" class="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-600 dark:text-sky-400 font-bold flex items-center justify-center text-sm shrink-0">OW</div>
+          <div class="min-w-0 flex-1">
+            <p id="user-name" class="text-sm font-semibold truncate">Owner DZ Cell</p>
+            <p id="user-role" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Owner • Full Access</p>
+          </div>
+        </div>
+        <button onclick="logout()" class="w-full py-2.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span>Keluar</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="sticky top-0 z-30 h-16 bg-white/80 dark:bg-slate-900/80 glass border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300">
+            <i class="fa-solid fa-bars text-lg"></i>
+          </button>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 id="page-title" class="font-bold text-base sm:text-lg truncate">Beranda</h1>
+              <span id="role-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-600 dark:text-sky-400">Owner</span>
+            </div>
+            <p id="live-clock" class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block"></p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="refreshData(true)" title="Sinkronkan Data"
+            class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition">
+            <i id="refresh-icon" class="fa-solid fa-arrows-rotate text-sm"></i>
+          </button>
+          <button onclick="toggleTheme()" title="Ubah Tema"
+            class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition">
+            <i id="theme-icon" class="fa-solid fa-moon text-sm"></i>
+          </button>
+          <button id="header-add-btn" onclick="openTxModal()"
+            class="px-3.5 sm:px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs sm:text-sm font-semibold shadow-md shadow-sky-500/20 flex items-center gap-2 transition active:scale-[0.98]">
+            <i class="fa-solid fa-plus"></i>
+            <span class="hidden sm:inline">Catat Transaksi</span>
+          </button>
+          <button onclick="logout()" title="Logout / Keluar"
+            class="px-3 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition active:scale-[0.98]">
+            <i class="fa-solid fa-right-from-bracket text-sm"></i>
+            <span class="hidden sm:inline">Logout</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-3.5 sm:p-6 pb-28 max-w-7xl w-full mx-auto space-y-5 sm:space-y-6">
+        <!-- VIEW: DASHBOARD -->
+        <section id="view-dashboard" class="space-y-4 sm:space-y-6">
+          <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+            <div id="kpi-balance-card" class="col-span-2 sm:col-span-1 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-lg shadow-sky-500/25 relative overflow-hidden">
+              <div class="absolute -right-4 -top-4 w-24 h-24 rounded-full bg-white/15"></div>
+              <div class="flex items-center justify-between mb-2 sm:mb-3">
+                <span id="kpi-balance-label" class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-sky-100">Sisa Saldo</span>
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 flex items-center justify-center"><i class="fa-solid fa-vault text-xs sm:text-sm"></i></div>
+              </div>
+              <p id="kpi-balance" class="text-2xl font-extrabold tracking-tight">Rp 0</p>
+              <p id="kpi-balance-sub" class="text-[11px] sm:text-xs text-sky-100 mt-1">Saldo awal + pemasukan - keluar</p>
+            </div>
+
+            <div class="p-3.5 sm:p-5 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-500/25 relative overflow-hidden">
+              <div class="absolute -right-4 -top-4 w-20 h-20 rounded-full bg-white/15"></div>
+              <div class="flex items-center justify-between mb-2 sm:mb-3 relative z-10">
+                <span class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-indigo-100">Saldo Awal</span>
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 flex items-center justify-center"><i class="fa-solid fa-wallet text-xs sm:text-sm"></i></div>
+              </div>
+              <p id="kpi-init" class="text-lg sm:text-2xl font-extrabold tracking-tight truncate relative z-10">Rp 0</p>
+              <p id="kpi-init-count" class="text-[11px] sm:text-xs text-indigo-100 mt-1 font-medium relative z-10">0 transaksi</p>
+            </div>
+
+            <div class="p-3.5 sm:p-5 rounded-2xl bg-gradient-to-br from-cyan-500 to-sky-600 text-white shadow-lg shadow-cyan-500/25 relative overflow-hidden">
+              <div class="absolute -right-4 -top-4 w-20 h-20 rounded-full bg-white/15"></div>
+              <div class="flex items-center justify-between mb-2 sm:mb-3 relative z-10">
+                <span class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-cyan-100">Pemasukan</span>
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 flex items-center justify-center"><i class="fa-solid fa-arrow-trend-up text-xs sm:text-sm"></i></div>
+              </div>
+              <p id="kpi-income" class="text-lg sm:text-2xl font-extrabold tracking-tight truncate relative z-10">Rp 0</p>
+              <p id="kpi-income-count" class="text-[11px] sm:text-xs text-cyan-100 mt-1 font-medium relative z-10">0 transaksi</p>
+            </div>
+
+            <div class="col-span-2 sm:col-span-1 p-3.5 sm:p-5 rounded-2xl bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-lg shadow-rose-500/25 relative overflow-hidden">
+              <div class="absolute -right-4 -top-4 w-20 h-20 rounded-full bg-white/15"></div>
+              <div class="flex items-center justify-between mb-2 sm:mb-3 relative z-10">
+                <span class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-rose-100">Saldo Keluar</span>
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 flex items-center justify-center"><i class="fa-solid fa-arrow-trend-down text-xs sm:text-sm"></i></div>
+              </div>
+              <p id="kpi-expense" class="text-lg sm:text-2xl font-extrabold tracking-tight truncate relative z-10">Rp 0</p>
+              <p id="kpi-expense-count" class="text-[11px] sm:text-xs text-rose-100 mt-1 font-medium relative z-10">0 transaksi</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4">
+            <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
+              <div class="mb-4">
+                <h3 class="font-bold text-sm">Komposisi Kategori</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Distribusi berdasarkan nominal</p>
+              </div>
+              <div class="h-56 sm:h-64 w-full flex-1 flex items-center justify-center">
+                <canvas id="category-chart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-sm">Transaksi Terbaru</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">5 aktivitas terakhir yang tercatat</p>
+              </div>
+              <button onclick="navigate('transactions')" class="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline">
+                Lihat Semua <i class="fa-solid fa-chevron-right text-[10px] ml-1"></i>
+              </button>
+            </div>
+            <div id="recent-tx-list" class="divide-y divide-slate-200 dark:divide-slate-800"></div>
+          </div>
+        </section>
+
+        <!-- VIEW: TRANSACTIONS -->
+        <section id="view-transactions" class="hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold">Daftar Transaksi</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Filter dan ekspor laporan keuangan ke Excel atau PDF</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="exportExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-2 transition active:scale-[0.98]">
+                <i class="fa-solid fa-file-excel"></i><span>Excel</span>
+              </button>
+              <button onclick="exportPDF()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-2 transition active:scale-[0.98]">
+                <i class="fa-solid fa-file-pdf"></i><span>PDF</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input id="filter-search" oninput="renderTransactions()" type="text" placeholder="Cari catatan, kategori, admin..."
+                class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+            <select id="filter-type" onchange="renderTransactions()"
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="all">Semua Jenis</option>
+              <option value="saldo_awal">Saldo Awal</option>
+              <option value="pemasukan">Pemasukan</option>
+              <option value="pengeluaran">Saldo Keluar</option>
+            </select>
+            <input id="filter-date" onchange="renderTransactions()" type="date"
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <button onclick="resetFilters()" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs sm:text-sm font-medium transition">Reset Filter</button>
+          </div>
+
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div id="tx-mobile-list" class="sm:hidden divide-y divide-slate-200 dark:divide-slate-800"></div>
+            <div class="hidden sm:block overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 dark:bg-slate-800/50 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                    <th class="py-3.5 px-4 font-semibold">Tanggal</th>
+                    <th class="py-3.5 px-4 font-semibold">Kategori & Catatan</th>
+                    <th class="py-3.5 px-4 font-semibold">Admin</th>
+                    <th class="py-3.5 px-4 font-semibold text-right">Nominal</th>
+                    <th class="py-3.5 px-4 font-semibold text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tx-table-body" class="divide-y divide-slate-200 dark:divide-slate-800 text-sm"></tbody>
+              </table>
+            </div>
+            <div id="tx-empty" class="hidden py-12 text-center text-slate-400">
+              <i class="fa-solid fa-inbox text-3xl mb-2 opacity-50"></i>
+              <p class="text-sm">Tidak ada transaksi ditemukan.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: ADMINS (Owner full CRUD, Admin read-only) -->
+        <section id="view-admins" class="hidden space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 id="admins-view-title" class="text-lg font-bold">Manajemen Akun Admin</h2>
+              <p id="admins-view-subtitle" class="text-xs text-slate-500 dark:text-slate-400">Kelola staf yang dapat mencatat transaksi harian</p>
+            </div>
+            <button id="btn-add-admin" onclick="openAdminModal()" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold shadow-md shadow-sky-500/20 flex items-center justify-center gap-2 transition">
+              <i class="fa-solid fa-user-plus"></i>
+              <span>Tambah Admin</span>
+            </button>
+          </div>
+          <div id="admins-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- VIEW: PROFILE SETTINGS (Owner & Admin pribadi) -->
+        <section id="view-settings" class="hidden max-w-2xl">
+          <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+            <div>
+              <h2 id="profile-view-title" class="text-lg font-bold">Profil Owner & Konter</h2>
+              <p id="profile-view-subtitle" class="text-xs text-slate-500 dark:text-slate-400">Perbarui foto profil, nama konter, dan kredensial login Owner</p>
+            </div>
+            <form id="owner-form" class="space-y-4">
+              <div class="flex items-center gap-4 pb-2">
+                <div id="owner-photo-preview" class="w-20 h-20 rounded-2xl bg-sky-500/15 text-sky-600 dark:text-sky-400 font-bold text-xl flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0">OW</div>
+                <div class="space-y-2">
+                  <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer transition">
+                    <i id="profile-cam-icon" class="fa-solid fa-camera text-sky-500"></i>
+                    <span>Pilih / Ubah Foto</span>
+                    <input id="owner-photo-input" type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event, 'owner')" />
+                  </label>
+                  <button type="button" onclick="removePhoto('owner')" id="owner-photo-remove" class="hidden ml-1 px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-semibold transition">
+                    <i class="fa-solid fa-trash-can mr-1"></i>Hapus
+                  </button>
+                  <p class="text-[11px] text-slate-400">JPG/PNG, otomatis dikompresi agar ringan.</p>
+                </div>
+                <input id="owner-photo-data" type="hidden" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Nama Konter</label>
+                <input id="owner-konter" type="text" required
+                  class="w-full px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 disabled:opacity-60 disabled:cursor-not-allowed" />
+              </div>
+              <div>
+                <label id="profile-name-label" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Nama Owner</label>
+                <input id="owner-name" type="text" required
+                  class="w-full px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              </div>
+              <div id="profile-shift-wrapper" class="hidden">
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Shift</label>
+                <select id="profile-shift"
+                  class="w-full px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  <option value="Pagi">Pagi</option>
+                  <option value="Siang">Siang</option>
+                  <option value="Malam">Malam</option>
+                  <option value="Full Time">Full Time</option>
+                </select>
+              </div>
+              <div>
+                <label id="profile-password-label" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Password Baru Owner</label>
+                <input id="owner-password" type="password" required
+                  class="w-full px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              </div>
+              <div class="pt-2">
+                <button id="profile-save-btn" type="submit" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold shadow-md shadow-sky-500/20 transition">
+                  <i class="fa-solid fa-floppy-disk mr-1.5"></i>Simpan Perubahan
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </main>
+
+      <!-- Floating Bottom Navigation Bar (5 Menu: Beranda, Transaksi, +, Admin, Profil) -->
+      <nav aria-label="Bottom Navigation"
+        class="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-md bg-white/95 dark:bg-slate-900/95 glass border border-slate-200/80 dark:border-slate-700/80 rounded-2xl shadow-2xl shadow-slate-900/10 dark:shadow-black/40 px-2 pt-2 safe-bottom flex items-center justify-around">
+        <button data-bottom-nav="dashboard" onclick="navigate('dashboard')"
+          class="bottom-nav-btn flex-1 flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-medium transition">
+          <i class="fa-solid fa-chart-pie text-base"></i>
+          <span>Beranda</span>
+        </button>
+
+        <button data-bottom-nav="transactions" onclick="navigate('transactions')"
+          class="bottom-nav-btn flex-1 flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-medium transition">
+          <i class="fa-solid fa-right-left text-base"></i>
+          <span>Transaksi</span>
+        </button>
+
+        <button id="bottom-add-btn" onclick="openTxModal()" title="Catat Transaksi"
+          class="-mt-8 mx-1 w-14 h-14 shrink-0 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 hover:from-sky-500 hover:to-blue-700 text-white shadow-lg shadow-sky-500/35 ring-4 ring-slate-50 dark:ring-slate-950 flex items-center justify-center active:scale-95 transition">
+          <i class="fa-solid fa-plus text-xl"></i>
+        </button>
+
+        <button id="bottom-nav-admins-btn" data-bottom-nav="admins" onclick="navigate('admins')"
+          class="bottom-nav-btn flex-1 flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-medium transition">
+          <i class="fa-solid fa-users-gear text-base"></i>
+          <span>Admin</span>
+        </button>
+
+        <button id="bottom-nav-settings-btn" data-bottom-nav="settings" onclick="navigate('settings')"
+          class="bottom-nav-btn flex-1 flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-medium transition">
+          <i class="fa-solid fa-sliders text-base"></i>
+          <span>Profil</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- MODAL: TRANSACTION -->
+  <div id="tx-modal" class="fixed inset-0 z-[80] hidden items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 glass">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 id="tx-modal-title" class="font-bold text-base">Catat Transaksi Baru</h3>
+        <button onclick="closeTxModal()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="tx-form" class="p-4 sm:p-5 space-y-4 overflow-y-auto">
+        <input id="tx-id" type="hidden" />
+        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+          <button type="button" id="type-btn-init" onclick="setTxType('saldo_awal')" class="py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition"><i class="fa-solid fa-wallet mr-1"></i>Saldo Awal</button>
+          <button type="button" id="type-btn-in" onclick="setTxType('pemasukan')" class="py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition"><i class="fa-solid fa-arrow-down mr-1"></i>Pemasukan</button>
+          <button type="button" id="type-btn-out" onclick="setTxType('pengeluaran')" class="py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition"><i class="fa-solid fa-arrow-up mr-1"></i>Keluar</button>
+        </div>
+        <input id="tx-type" type="hidden" value="pemasukan" />
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Tanggal</label>
+            <input id="tx-date" type="date" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nominal (Rp)</label>
+            <input id="tx-amount" type="number" min="1" required placeholder="50000" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Kategori</label>
+          <div class="relative flex gap-2">
+            <input id="tx-category" type="text" required readonly onclick="openCategoryPopup()" placeholder="Ketuk untuk pilih kategori..."
+              class="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer" />
+            <button type="button" onclick="openCategoryPopup()" aria-label="Pilih Kategori" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-500 transition">
+              <i class="fa-solid fa-chevron-down text-xs"></i>
+            </button>
+          </div>
+          <datalist id="category-suggestions"></datalist>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Catatan</label>
+          <textarea id="tx-note" rows="2" placeholder="Keterangan tambahan (opsional)"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none"></textarea>
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeTxModal()" class="flex-1 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-sm font-semibold hover:bg-slate-300 dark:hover:bg-slate-700 transition">Batal</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold shadow-md shadow-sky-500/20 transition">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMIN -->
+  <div id="admin-modal" class="fixed inset-0 z-[80] hidden items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 glass">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 id="admin-modal-title" class="font-bold text-base">Tambah Akun Admin</h3>
+        <button onclick="closeAdminModal()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="admin-form" class="p-4 sm:p-5 space-y-4 overflow-y-auto">
+        <div class="flex items-center gap-3.5">
+          <div id="admin-photo-preview" class="w-16 h-16 rounded-2xl bg-sky-500/15 text-sky-600 dark:text-sky-400 font-bold text-lg flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0">AD</div>
+          <div class="space-y-1.5">
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer transition">
+              <i class="fa-solid fa-camera text-sky-500"></i>
+              <span>Pilih / Ubah Foto</span>
+              <input id="admin-photo-input" type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event, 'admin')" />
+            </label>
+            <button type="button" onclick="removePhoto('admin')" id="admin-photo-remove" class="hidden ml-1 px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-semibold transition">Hapus</button>
+            <p class="text-[10px] text-slate-400">Opsional • JPG/PNG</p>
+          </div>
+          <input id="admin-photo-data" type="hidden" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Username</label>
+          <input id="admin-username" type="text" required placeholder="cth: rina_pagi" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nama Lengkap</label>
+          <input id="admin-name" type="text" required placeholder="Nama Admin" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Password</label>
+            <input id="admin-password" type="text" required placeholder="Minimal 4 karakter" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Shift</label>
+            <select id="admin-shift" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="Pagi">Pagi</option>
+              <option value="Siang">Siang</option>
+              <option value="Malam">Malam</option>
+              <option value="Full Time">Full Time</option>
+            </select>
+          </div>
+        </div>
+        <label class="flex items-center gap-2.5 cursor-pointer select-none">
+          <input id="admin-active" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500" />
+          <span class="text-sm font-medium">Akun Aktif (diizinkan login)</span>
+        </label>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeAdminModal()" class="flex-1 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-sm font-semibold hover:bg-slate-300 dark:hover:bg-slate-700 transition">Batal</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold shadow-md shadow-sky-500/20 transition">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRM DELETE -->
+  <div id="confirm-modal" class="fixed inset-0 z-[95] hidden items-center justify-center p-4 bg-slate-950/60 glass">
+    <div class="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl p-6 text-center">
+      <div class="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto mb-3"><i class="fa-solid fa-trash-can text-xl"></i></div>
+      <h3 class="font-bold text-base mb-1">Konfirmasi Hapus</h3>
+      <p id="confirm-message" class="text-sm text-slate-500 dark:text-slate-400 mb-5">Apakah Anda yakin ingin menghapus data ini?</p>
+      <div class="flex gap-2">
+        <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-sm font-semibold">Batal</button>
+        <button id="confirm-yes-btn" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-semibold">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: POPUP PILIHAN KATEGORI -->
+  <div id="category-modal" class="fixed inset-0 z-[90] hidden items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 glass" onclick="if(event.target===this) closeCategoryPopup()">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[82vh] flex flex-col">
+      <div class="flex justify-center pt-2.5 sm:hidden"><div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700"></div></div>
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 id="category-modal-title" class="font-bold text-base">Pilih Kategori</h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Ketuk salah satu kategori atau ketik manual</p>
+        </div>
+        <button type="button" onclick="closeCategoryPopup()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto flex-1">
+        <div id="category-popup-list" class="grid grid-cols-1 gap-2"></div>
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-800">
+          <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Atau ketik kategori lain:</label>
+          <div class="flex gap-2">
+            <input id="custom-category-input" type="text" placeholder="Contoh: Bonus Agen..."
+              class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <button type="button" onclick="applyCustomCategory()" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold transition shrink-0">Pakai</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+    <?!= include('Script'); ?>
+</body>
+</html>
